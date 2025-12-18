@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบส่งแผนการสอนออนไลน์ - โรงเรียนบ้านเหมืองทวด</title>
+    
+    <!-- Tailwind CSS Production Version -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
+    
+    <!-- React -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+                'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        
+        /* Custom Icons using SVG */
+        .icon {
+            width: 1.25rem;
+            height: 1.25rem;
+            display: inline-block;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+        }
+        
+        .icon-lg {
+            width: 2.5rem;
+            height: 2.5rem;
+        }
+        
+        .icon-xl {
+            width: 3rem;
+            height: 3rem;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        // Simple Storage API
+        const storage = {
+            async get(key) {
+                const value = localStorage.getItem(key);
+                return value ? { key, value, shared: false } : null;
+            },
+            async set(key, value) {
+                localStorage.setItem(key, value);
+                return { key, value, shared: false };
+            },
+            async delete(key) {
+                localStorage.removeItem(key);
+                return { key, deleted: true, shared: false };
+            },
+            async list(prefix = '') {
+                const keys = Object.keys(localStorage).filter(k => k.startsWith(prefix));
+                return { keys, prefix, shared: false };
+            }
+        };
+
+        const storageAPI = window.storage || storage;
+
+        // SVG Icon Components
+        const UploadIcon = () => (
+            <svg className="icon" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+            </svg>
+        );
+
+        const FileTextIcon = ({ className = "icon" }) => (
+            <svg className={className} viewBox="0 0 24 24">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+                <polyline points="10 9 9 9 8 9"/>
+            </svg>
+        );
+
+        const CheckCircleIcon = ({ className = "icon" }) => (
+            <svg className={className} viewBox="0 0 24 24">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+        );
+
+        const ClockIcon = ({ className = "icon" }) => (
+            <svg className={className} viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+            </svg>
+        );
+
+        const XCircleIcon = ({ className = "icon" }) => (
+            <svg className={className} viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="15" y1="9" x2="9" y2="15"/>
+                <line x1="9" y1="9" x2="15" y2="15"/>
+            </svg>
+        );
+
+        const HomeIcon = () => (
+            <svg className="icon" viewBox="0 0 24 24">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                <polyline points="9 22 9 12 15 12 15 22"/>
+            </svg>
+        );
+
+        const PlusCircleIcon = () => (
+            <svg className="icon" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="16"/>
+                <line x1="8" y1="12" x2="16" y2="12"/>
+            </svg>
+        );
+
+        const BellIcon = () => (
+            <svg className="icon" viewBox="0 0 24 24">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+        );
+
+        const UserIcon = ({ className = "icon" }) => (
+            <svg className={className} viewBox="0 0 24 24">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+            </svg>
+        );
+
+        const LogOutIcon = () => (
+            <svg className="icon" viewBox="0 0 24 24">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                <polyline points="16 17 21 12 16 7"/>
+                <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+        );
+
+        const DownloadIcon = () => (
+            <svg className="icon" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+        );
+
+        // Main App Component
+        function LessonPlanSystem() {
+            const [currentUser, setCurrentUser] = useState(null);
+            const [currentPage, setCurrentPage] = useState('login');
+            const [lessonPlans, setLessonPlans] = useState([]);
+            const [notifications, setNotifications] = useState([]);
+
+            useEffect(() => {
+                loadData();
+            }, []);
+
+            const loadData = async () => {
+                try {
+                    const plansResult = await storageAPI.list('lesson_plan:');
+                    if (plansResult && plansResult.keys) {
+                        const plans = await Promise.all(
+                            plansResult.keys.map(async (key) => {
+                                try {
+                                    const result = await storageAPI.get(key);
+                                    return result ? JSON.parse(result.value) : null;
+                                } catch {
+                                    return null;
+                                }
+                            })
+                        );
+                        setLessonPlans(plans.filter(p => p !== null));
+                    }
+
+                    const notifsResult = await storageAPI.list('notification:');
+                    if (notifsResult && notifsResult.keys) {
+                        const notifs = await Promise.all(
+                            notifsResult.keys.map(async (key) => {
+                                try {
+                                    const result = await storageAPI.get(key);
+                                    return result ? JSON.parse(result.value) : null;
+                                } catch {
+                                    return null;
+                                }
+                            })
+                        );
+                        setNotifications(notifs.filter(n => n !== null));
+                    }
+                } catch (error) {
+                    console.error('Error loading data:', error);
+                }
+            };
+
+            const handleLogin = (user) => {
+                setCurrentUser(user);
+                setCurrentPage('dashboard');
+            };
+
+            const handleLogout = () => {
+                setCurrentUser(null);
+                setCurrentPage('login');
+            };
+
+            const addLessonPlan = async (plan) => {
+                const newPlan = {
+                    ...plan,
+                    id: Date.now().toString(),
+                    createdAt: new Date().toISOString(),
+                    status: 'pending',
+                    currentApprover: 'head'
+                };
+                
+                try {
+                    await storageAPI.set(`lesson_plan:${newPlan.id}`, JSON.stringify(newPlan));
+                    
+                    const notification = {
+                        id: Date.now().toString(),
+                        type: 'new_submission',
+                        planId: newPlan.id,
+                        message: `แผนการสอน "${plan.subjectName}" รอการเห็นชอบจากหัวหน้ากลุ่มบริหารวิชาการ`,
+                        targetRole: 'head',
+                        createdAt: new Date().toISOString(),
+                        read: false
+                    };
+                    await storageAPI.set(`notification:${notification.id}`, JSON.stringify(notification));
+                    
+                    await loadData();
+                } catch (error) {
+                    console.error('Error saving lesson plan:', error);
+                    alert('เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+                }
+            };
+
+            const updatePlanStatus = async (planId, action, signature) => {
+                try {
+                    const result = await storageAPI.get(`lesson_plan:${planId}`);
+                    if (!result) return;
+                    
+                    const plan = JSON.parse(result.value);
+                    
+                    if (action === 'approve') {
+                        if (plan.currentApprover === 'head') {
+                            plan.headSignature = signature;
+                            plan.headApprovedAt = new Date().toISOString();
+                            plan.currentApprover = 'principal';
+                            plan.status = 'approved_by_head';
+                            
+                            const notification = {
+                                id: Date.now().toString(),
+                                type: 'head_approved',
+                                planId: planId,
+                                message: `แผนการสอน "${plan.subjectName}" ได้รับการเห็นชอบจากหัวหน้าฯ รอผู้อำนวยการอนุมัติ`,
+                                targetRole: 'principal',
+                                createdAt: new Date().toISOString(),
+                                read: false
+                            };
+                            await storageAPI.set(`notification:${notification.id}`, JSON.stringify(notification));
+                            
+                        } else if (plan.currentApprover === 'principal') {
+                            plan.principalSignature = signature;
+                            plan.principalApprovedAt = new Date().toISOString();
+                            plan.status = 'approved';
+                            plan.currentApprover = null;
+                            
+                            const notification = {
+                                id: Date.now().toString(),
+                                type: 'fully_approved',
+                                planId: planId,
+                                message: `แผนการสอน "${plan.subjectName}" ได้รับการอนุมัติเรียบร้อย พร้อมดาวน์โหลด`,
+                                targetRole: 'teacher',
+                                targetUser: plan.teacherName,
+                                createdAt: new Date().toISOString(),
+                                read: false
+                            };
+                            await storageAPI.set(`notification:${notification.id}`, JSON.stringify(notification));
+                        }
+                    } else if (action === 'reject') {
+                        plan.status = 'rejected';
+                        plan.rejectedBy = currentUser.role;
+                        plan.rejectedAt = new Date().toISOString();
+                        
+                        const notification = {
+                            id: Date.now().toString(),
+                            type: 'rejected',
+                            planId: planId,
+                            message: `แผนการสอน "${plan.subjectName}" ไม่ได้รับการอนุมัติ`,
+                            targetRole: 'teacher',
+                            targetUser: plan.teacherName,
+                            createdAt: new Date().toISOString(),
+                            read: false
+                        };
+                        await storageAPI.set(`notification:${notification.id}`, JSON.stringify(notification));
+                    }
+                    
+                    await storageAPI.set(`lesson_plan:${planId}`, JSON.stringify(plan));
+                    await loadData();
+                } catch (error) {
+                    console.error('Error updating plan status:', error);
+                    alert('เกิดข้อผิดพลาดในการอัปเดตสถานะ');
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+                    {currentPage === 'login' ? (
+                        <LoginPage onLogin={handleLogin} />
+                    ) : (
+                        <div className="flex h-screen flex-col md:flex-row">
+                            <Sidebar 
+                                currentUser={currentUser} 
+                                currentPage={currentPage}
+                                setCurrentPage={setCurrentPage}
+                                onLogout={handleLogout}
+                                notifications={notifications}
+                            />
+                            <div className="flex-1 overflow-auto">
+                                {currentPage === 'dashboard' && (
+                                    <Dashboard 
+                                        currentUser={currentUser}
+                                        lessonPlans={lessonPlans}
+                                        notifications={notifications}
+                                        setCurrentPage={setCurrentPage}
+                                    />
+                                )}
+                                {currentPage === 'create' && (
+                                    <CreateLessonPlan 
+                                        currentUser={currentUser}
+                                        onSubmit={addLessonPlan}
+                                        setCurrentPage={setCurrentPage}
+                                    />
+                                )}
+                                {currentPage === 'approval' && (
+                                    <ApprovalPage 
+                                        currentUser={currentUser}
+                                        lessonPlans={lessonPlans}
+                                        onUpdateStatus={updatePlanStatus}
+                                    />
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Login Page Component
+        function LoginPage({ onLogin }) {
+            const [username, setUsername] = useState('');
+            const [password, setPassword] = useState('');
+            const [role, setRole] = useState('teacher');
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (username && password) {
+                    onLogin({ username, role, name: username });
+                }
+            };
+
+            return (
+                <div className="flex items-center justify-center min-h-screen p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+                        <div className="text-center mb-8">
+                            <div className="bg-indigo-600 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <FileTextIcon className="icon-lg text-white" />
+                            </div>
+                            <h1 className="text-3xl font-bold text-gray-800 mb-2">ระบบส่งแผนการสอน</h1>
+                            <p className="text-gray-600">โรงเรียนบ้านเหมืองทวด</p>
+                        </div>
+                        
+                        <form onSubmit={handleSubmit} className="space-y-6">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">ชื่อผู้ใช้</label>
+                                <input
+                                    type="text"
+                                    value={username}
+                                    onChange={(e) => setUsername(e.target.value)}
+                                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                    placeholder="กรอกชื่อผู้ใช้"
+                                    required
+                                />
+                            </div>
+                            
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">รหัสผ่าน</label>
+                                <input
+                                    type="password"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                    placeholder="กรอกรหัสผ่าน"
+                                    required
+                                />
+                            </div>
+                            
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">บทบาท</label>
+                                <select
+                                    value={role}
+                                    onChange={(e) => setRole(e.target.value)}
+                                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                >
+                                    <option value="teacher">ครู</option>
+                                    <option value="head">หัวหน้ากลุ่มบริหารวิชาการ</option>
+                                    <option value="principal">ผู้อำนวยการ</option>
+                                </select>
+                            </div>
+                            
+                            <button
+                                type="submit"
+                                className="w-full bg-indigo-600 text-white py-3 rounded-lg hover:bg-indigo-700 transition-colors font-medium"
+                            >
+                                เข้าสู่ระบบ
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            );
+        }
+
+        // Sidebar Component
+        function Sidebar({ currentUser, currentPage, setCurrentPage, onLogout, notifications }) {
+            const unreadCount = notifications.filter(n => 
+                !n.read && 
+                (n.targetRole === currentUser.role || n.targetUser === currentUser.name)
+            ).length;
+
+            return (
+                <div className="w-full md:w-64 bg-indigo-900 text-white p-6 flex flex-col">
+                    <div className="mb-8">
+                        <h2 className="text-xl font-bold mb-1">ระบบส่งแผนการสอน</h2>
+                        <p className="text-indigo-300 text-sm">โรงเรียนบ้านเหมืองทวด</p>
+                    </div>
+                    
+                    <div className="bg-indigo-800 rounded-lg p-4 mb-6">
+                        <div className="flex items-center space-x-3">
+                            <div className="bg-indigo-600 w-12 h-12 rounded-full flex items-center justify-center">
+                                <UserIcon className="icon text-white" />
+                            </div>
+                            <div>
+                                <p className="font-medium">{currentUser.name}</p>
+                                <p className="text-indigo-300 text-sm">
+                                    {currentUser.role === 'teacher' && 'ครู'}
+                                    {currentUser.role === 'head' && 'หัวหน้าฯ'}
+                                    {currentUser.role === 'principal' && 'ผู้อำนวยการ'}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <nav className="flex-1 space-y-2">
+                        <button
+                            onClick={() => setCurrentPage('dashboard')}
+                            className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
+                                currentPage === 'dashboard' ? 'bg-indigo-700' : 'hover:bg-indigo-800'
+                            }`}
+                        >
+                            <HomeIcon />
+                            <span>หน้าหลัก</span>
+                            {unreadCount > 0 && (
+                                <span className="ml-auto bg-red-500 text-white text-xs px-2 py-1 rounded-full">
+                                    {unreadCount}
+                                </span>
+                            )}
+                        </button>
+                        
+                        {currentUser.role === 'teacher' && (
+                            <button
+                                onClick={() => setCurrentPage('create')}
+                                className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
+                                    currentPage === 'create' ? 'bg-indigo-700' : 'hover:bg-indigo-800'
+                                }`}
+                            >
+                                <PlusCircleIcon />
+                                <span>สร้างแผนการสอน</span>
+                            </button>
+                        )}
+                        
+                        {(currentUser.role === 'head' || currentUser.role === 'principal') && (
+                            <button
+                                onClick={() => setCurrentPage('approval')}
+                                className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
+                                    currentPage === 'approval' ? 'bg-indigo-700' : 'hover:bg-indigo-800'
+                                }`}
+                            >
+                                <CheckCircleIcon />
+                                <span>อนุมัติแผน</span>
+                            </button>
+                        )}
+                    </nav>
+                    
+                    <button
+                        onClick={onLogout}
+                        className="flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-indigo-800 transition-colors mt-4"
+                    >
+                        <LogOutIcon />
+                        <span>ออกจากระบบ</span>
+                    </button>
+                </div>
+            );
+        }
+
+        // Dashboard Component
+        function Dashboard({ currentUser, lessonPlans, notifications }) {
+            const userPlans = currentUser.role === 'teacher'
+                ? lessonPlans.filter(p => p.teacherName === currentUser.name)
+                : lessonPlans;
+
+            const stats = {
+                pending: userPlans.filter(p => p.status === 'pending' || p.status === 'approved_by_head').length,
+                approved: userPlans.filter(p => p.status === 'approved').length,
+                rejected: userPlans.filter(p => p.status === 'rejected').length,
+                total: userPlans.length
+            };
+
+            const userNotifications = notifications.filter(n => 
+                n.targetRole === currentUser.role || n.targetUser === currentUser.name
+            ).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+            return (
+                <div className="p-4 md:p-8">
+                    <h1 className="text-2xl md:text-3xl font-bold text-gray-800 mb-8">หน้าหลัก</h1>
+                    
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-8">
+                        <div className="bg-white rounded-xl shadow-lg p-4 md:p-6">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-gray-600 text-sm mb-1">ทั้งหมด</p>
+                                    <p className="text-2xl md:text-3xl font-bold text-gray-800">{stats.total}</p>
+                                </div>
+                                <div className="bg-blue-500 w-10 h-10 md:w-12 md:h-12 rounded-lg flex items-center justify-center">
+                                    <FileTextIcon className="icon text-white" />
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="bg-white rounded-xl shadow-lg p-4 md:p-6">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-gray-600 text-sm mb-1">รออนุมัติ</p>
+                                    <p className="text-2xl md:text-3xl font-bold text-gray-800">{stats.pending}</p>
+                                </div>
+                                <div className="bg-yellow-500 w-10 h-10 md:w-12 md:h-12 rounded-lg flex items-center justify-center">
+                                    <ClockIcon className="icon text-white" />
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="bg-white rounded-xl shadow-lg p-4 md:p-6">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-gray-600 text-sm mb-1">อนุมัติแล้ว</p>
+                                    <p className="text-2xl md:text-3xl font-bold text-gray-800">{stats.approved}</p>
+                                </div>
+                                <div className="bg-green-500 w-10 h-10 md:w-12 md:h-12 rounded-lg flex items-center justify-center">
+                                    <CheckCircleIcon className="icon text-white" />
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="bg-white rounded-xl shadow-lg p-4 md:p-6">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-gray-600 text-sm mb-1">ไม่อนุมัติ</p>
+                                    <p className="text-2xl md:text-3xl font-bold text-gray-800">{stats.rejected}</p>
+                                </div>
+                                <div className="bg-red-500 w-10 h-10 md:w-12 md:h-12 rounded-lg flex items-center justify-center">
+                                    <XCircleIcon className="icon text-white" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <div className="lg:col-span-2">
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <h2 className="text-xl font-bold text-gray-800 mb-4">แผนการสอนล่าสุด</h2>
+                                {userPlans.length === 0 ? (
+                                    <p className="text-gray-500 text-center py-8">ยังไม่มีแผนการสอน</p>
+                                ) : (
+                                    <div className="space-y-3">
+                                        {userPlans.slice(0, 5).map(plan => (
+                                            <div key={plan.id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                                                <div className="flex items-start justify-between">
+                                                    <div className="flex-1">
+                                                        <h3 className="font-semibold text-gray-800 mb-1">{plan.subjectName}</h3>
+                                                        <p className="text-sm text-gray-600 mb-2">
+                                                            {plan.subjectGroup} | ระดับชั้น {plan.grade} | ภาคเรียนที่ {plan.semester}/{plan.academicYear}
+                                                        </p>
+                                                        <p className="text-xs text-gray-500">
+                                                            ครูผู้สอน: {plan.teacherName} | ส่งเมื่อ: {new Date(plan.createdAt).toLocaleDateString('th-TH')}
+                                                        </p>
+                                                    </div>
+                                                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                                                        plan.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                                                        plan.status === 'approved_by_head' ? 'bg-blue-100 text-blue-800' :
+                                                        plan.status === 'approved' ? 'bg-green-100 text-green-800' :
+                                                        'bg-red-100 text-red-800'
+                                                    }`}>
+                                                        {plan.status === 'pending' ? 'รอเห็นชอบ' :
+                                                         plan.status === 'approved_by_head' ? 'รอ ผอ. อนุมัติ' :
+                                                         plan.status === 'approved' ? 'อนุมัติแล้ว' : 'ไม่อนุมัติ'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <div className="flex items-center space-x-2 mb-4">
+                                    <BellIcon />
+                                    <h2 className="text-xl font-bold text-gray-800">การแจ้งเตือน</h2>
+                                </div>
+                                <div className="space-y-3">
+                                    {userNotifications.slice(0, 10).map(notif => (
+                                        <div key={notif.id} className={`p-3 rounded-lg ${notif.read ? 'bg-gray-50' : 'bg-indigo-50'} border ${notif.read ? 'border-gray-200' : 'border-indigo-200'}`}>
+                                            <p className="text-sm text-gray-800">{notif.message}</p>
+                                            <p className="text-xs text-gray-500 mt-1">
+                                                {new Date(notif.createdAt).toLocaleString('th-TH')}
+                                            </p>
+                                        </div>
+                                    ))}
+                                    {userNotifications.length === 0 && (
+                                        <p className="text-gray-500 text-center py-4">ไม่มีการแจ้งเตือน</p>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Create Lesson Plan Component
+        function CreateLessonPlan({ currentUser, onSubmit, setCurrentPage }) {
+            const [formData, setFormData] = useState({
+                subjectGroup: '',
+                subjectCode: '',
+                subjectName: '',
+                grade: '',
+                semester: '',
+                academicYear: '',
+                unitName: '',
+                unitCount: '',
+                hoursPerUnit: '',
+                planCount: '',
+                teacherName: currentUser.name,
+                file: null
+            });
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleFileChange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        setFormData(prev => ({
+                            ...prev,
+                            file: {
+                                name: file.name,
+                                type: file.type,
+                                data: event.target.result
+                            }
+                        }));
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                onSubmit(formData);
+                alert('ส่งแผนการสอนเรียบร้อยแล้ว!');
+                setCurrentPage('dashboard');
+            };
+
+            return (
+                <div className="p-4 md:p-8">
+                    <div className="max-w-4xl mx-auto">
+                        <h1 className="text-2xl md:text-3xl font-bold text-gray-800 mb-8">สร้างแผนการสอนใหม่</h1>
+                        
+                        <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-lg p-6 md:p-8 space-y-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">กลุ่มสาระการเรียนรู้</label>
+                                    <select
+                                        name="subjectGroup"
+                                        value={formData.subjectGroup}
+                                        onChange={handleChange}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                        required
+                                    >
+                                        <option value="">เลือกกลุ่มสาระ</option>
+                                        <option value="คณิตศาสตร์">คณิตศาสตร์</option>
+                                        <option value="วิทยาศาสตร์และเทคโนโลยี">วิทยาศาสตร์และเทคโนโลยี</option>
+                                        <option value="ภาษาไทย">ภาษาไทย</option>
+                                        <option value="ภาษาต่างประเทศ">ภาษาต่างประเทศ</option>
+                                        <option value="สังคมศึกษา">สังคมศึกษา</option>
+                                        <option value="สุขศึกษาและพลศึกษา">สุขศึกษาและพลศึกษา</option>
+                                        <option value="ศิลปะ">ศิลปะ</option>
+                                        <option value="การงานอาชีพ">การงานอาชีพ</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">รหัสวิชา</label>
+                                    <input
+                                        type="text"
+                                        name="subjectCode"
+                                        value={formData.subjectCode}
+                                        onChange={handleChange}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                        placeholder="เช่น ค21101"
+                                        required
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">ชื่อวิชา</label>
+                                    <input
+                                        type="text"
+                                        name="subjectName"
+                                        value={formData.subjectName}
+                                        onChange={handleChange}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                        placeholder="เช่น คณิตศาสตร์พื้นฐาน"
+                                        required
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">ระดับชั้น</label>
+                                    <select
+                                        name="grade"
+                                        value={formData.grade}
+                                        onChange={handleChange}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                        required
+                                    >
+                                        <option value="">เลือกระดับชั้น</option>
+                                        {[1, 2, 3, 4, 5, 6].map(g => (
+                                            <option key={g} value={`ป.${g}`}>ประถมศึกษาปีที่ {g}</option>
+                                        ))}
+                                        {[1, 2, 3].map(g => (
+                                            <option key={g} value={`ม.${g}`}>มัธยมศึกษาปีที่ {g}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">ภาคเรียนที่</label>
+                                    <select
+                                        name="semester"
+                                        value={formData.semester}
+                                        onChange={handleChange}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                        required
+                                    >
+                                        <option value="">เลือกภาคเรียน</option>
+                                        <option value="1">1</option>
+                                        <option value="2">2</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">ปีการศึกษา</label>
+                                    <input
+                                        type="text"
+                                        name="academicYear"
+                                        value={formData.academicYear}
+                                        onChange={handleChange}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                        placeholder="เช่น 2568"
+                                        required
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">ชื่อหน่วยการเรียนรู้</label>
+                                    <input
+                                        type="text"
+                                        name="unitName"
+                                        value={formData.unitName}
+                                        onChange={handleChange}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                        placeholder="เช่น จำนวนและการดำเนินการ"
+                                        required
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">จำนวนหน่วยการเรียนรู้</label>
+                                    <input
+                                        type="number"
+                                        name="unitCount"
+                                        value={formData.unitCount}
+                                        onChange={handleChange}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                        placeholder="เช่น 5"
+                                        required
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">จำนวนชั่วโมง/หน่วย</label>
+                                    <input
+                                        type="number"
+                                        name="hoursPerUnit"
+                                        value={formData.hoursPerUnit}
+                                        onChange={handleChange}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                        placeholder="เช่น 20"
+                                        required
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">จำนวนแผน</label>
+                                    <input
+                                        type="number"
+                                        name="planCount"
+                                        value={formData.planCount}
+                                        onChange={handleChange}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                        placeholder="เช่น 10"
+                                        required
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">แนบไฟล์แผนการสอน (PDF, Word, Excel)</label>
+                                <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-indigo-500 transition-colors">
+                                    <input
+                                        type="file"
+                                        onChange={handleFileChange}
+                                        accept=".pdf,.doc,.docx,.xls,.xlsx"
+                                        className="hidden"
+                                        id="fileUpload"
+                                        required
+                                    />
+                                    <label htmlFor="fileUpload" className="cursor-pointer">
+                                        <UploadIcon />
+                                        <p className="text-gray-600 mt-2">คลิกเพื่ออัปโหลดไฟล์</p>
+                                        {formData.file && (
+                                            <p className="text-indigo-600 mt-2 font-medium">{formData.file.name}</p>
+                                        )}
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4">
+                                <button
+                                    type="submit"
+                                    className="flex-1 bg-indigo-600 text-white py-3 rounded-lg hover:bg-indigo-700 transition-colors font-medium"
+                                >
+                                    ส่งแผนการสอน
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setCurrentPage('dashboard')}
+                                    className="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                                >
+                                    ยกเลิก
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            );
+        }
+
+        // Approval Page Component
+        function ApprovalPage({ currentUser, lessonPlans, onUpdateStatus }) {
+            const [selectedPlan, setSelectedPlan] = useState(null);
+            const [showSignatureModal, setShowSignatureModal] = useState(false);
+            const [signatureType, setSignatureType] = useState('draw');
+            const [signatureData, setSignatureData] = useState(null);
+
+            const pendingPlans = lessonPlans.filter(plan => {
+                if (currentUser.role === 'head') {
+                    return plan.status === 'pending';
+                } else if (currentUser.role === 'principal') {
+                    return plan.status === 'approved_by_head';
+                }
+                return false;
+            });
+
+            const handleApprove = (plan) => {
+                setSelectedPlan(plan);
+                setShowSignatureModal(true);
+            };
+
+            const handleReject = (plan) => {
+                if (confirm('คุณแน่ใจหรือไม่ที่จะไม่อนุมัติแผนการสอนนี้?')) {
+                    onUpdateStatus(plan.id, 'reject', null);
+                }
+            };
+
+            const handleSubmitSignature = () => {
+                if (signatureData) {
+                    onUpdateStatus(selectedPlan.id, 'approve', signatureData);
+                    setShowSignatureModal(false);
+                    setSignatureData(null);
+                    setSelectedPlan(null);
+                } else {
+                    alert('กรุณาเซ็นชื่อก่อนดำเนินการต่อ');
+                }
+            };
+
+            return (
+                <div className="p-4 md:p-8">
+                    <h1 className="text-2xl md:text-3xl font-bold text-gray-800 mb-8">
+                        {currentUser.role === 'head' ? 'รอการเห็นชอบ' : 'รออนุมัติ'}
+                    </h1>
+
+                    <div className="bg-white rounded-xl shadow-lg p-6">
+                        {pendingPlans.length === 0 ? (
+                            <div className="text-center py-12">
+                                <CheckCircleIcon className="icon-xl text-gray-300 mx-auto mb-4" />
+                                <p className="text-gray-500 text-lg">ไม่มีแผนการสอนที่รอดำเนินการ</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-4">
+                                {pendingPlans.map(plan => (
+                                    <div key={plan.id} className="border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow">
+                                        <div className="flex items-start justify-between mb-4">
+                                            <div className="flex-1">
+                                                <h3 className="text-xl font-semibold text-gray-800 mb-2">{plan.subjectName}</h3>
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-gray-600">
+                                                    <p><span className="font-medium">กลุ่มสาระ:</span> {plan.subjectGroup}</p>
+                                                    <p><span className="font-medium">รหัสวิชา:</span> {plan.subjectCode}</p>
+                                                    <p><span className="font-medium">ระดับชั้น:</span> {plan.grade}</p>
+                                                    <p><span className="font-medium">ภาคเรียนที่:</span> {plan.semester}/{plan.academicYear}</p>
+                                                    <p><span className="font-medium">หน่วยการเรียนรู้:</span> {plan.unitName}</p>
+                                                    <p><span className="font-medium">จำนวนหน่วย:</span> {plan.unitCount} หน่วย</p>
+                                                    <p><span className="font-medium">ชั่วโมง/หน่วย:</span> {plan.hoursPerUnit} ชม.</p>
+                                                    <p><span className="font-medium">จำนวนแผน:</span> {plan.planCount} แผน</p>
+                                                    <p><span className="font-medium">ครูผู้สอน:</span> {plan.teacherName}</p>
+                                                    <p><span className="font-medium">ส่งเมื่อ:</span> {new Date(plan.createdAt).toLocaleString('th-TH')}</p>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {plan.file && (
+                                            <div className="bg-gray-50 rounded-lg p-4 mb-4">
+                                                <div className="flex items-center space-x-3">
+                                                    <FileTextIcon />
+                                                    <div className="flex-1">
+                                                        <p className="text-sm font-medium text-gray-800">{plan.file.name}</p>
+                                                        <p className="text-xs text-gray-500">ไฟล์แนบแผนการสอน</p>
+                                                    </div>
+                                                    <a
+                                                        href={plan.file.data}
+                                                        download={plan.file.name}
+                                                        className="text-indigo-600 hover:text-indigo-700 text-sm font-medium flex items-center space-x-1"
+                                                    >
+                                                        <DownloadIcon />
+                                                        <span>ดาวน์โหลด</span>
+                                                    </a>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div className="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-3">
+                                            <button
+                                                onClick={() => handleApprove(plan)}
+                                                className="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700 transition-colors font-medium flex items-center justify-center space-x-2"
+                                            >
+                                                <CheckCircleIcon />
+                                                <span>{currentUser.role === 'head' ? 'เห็นชอบ' : 'อนุมัติ'}</span>
+                                            </button>
+                                            <button
+                                                onClick={() => handleReject(plan)}
+                                                className="flex-1 bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 transition-colors font-medium flex items-center justify-center space-x-2"
+                                            >
+                                                <XCircleIcon />
+                                                <span>ไม่อนุมัติ</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {showSignatureModal && (
+                        <SignatureModal
+                            signatureType={signatureType}
+                            setSignatureType={setSignatureType}
+                            signatureData={signatureData}
+                            setSignatureData={setSignatureData}
+                            onSubmit={handleSubmitSignature}
+                            onClose={() => {
+                                setShowSignatureModal(false);
+                                setSignatureData(null);
+                                setSelectedPlan(null);
+                            }}
+                        />
+                    )}
+                </div>
+            );
+        }
+
+        // Signature Modal Component
+        function SignatureModal({ signatureType, setSignatureType, signatureData, setSignatureData, onSubmit, onClose }) {
+            const canvasRef = useRef(null);
+            const [isDrawing, setIsDrawing] = useState(false);
+
+            useEffect(() => {
+                if (signatureType === 'draw' && canvasRef.current) {
+                    const canvas = canvasRef.current;
+                    const ctx = canvas.getContext('2d');
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = 'round';
+                }
+            }, [signatureType]);
+
+            const startDrawing = (e) => {
+                setIsDrawing(true);
+                const canvas = canvasRef.current;
+                const rect = canvas.getBoundingClientRect();
+                const ctx = canvas.getContext('2d');
+                ctx.beginPath();
+                const x = e.clientX ? e.clientX - rect.left : e.touches[0].clientX - rect.left;
+                const y = e.clientY ? e.clientY - rect.top : e.touches[0].clientY - rect.top;
+                ctx.moveTo(x, y);
+            };
+
+            const draw = (e) => {
+                if (!isDrawing) return;
+                const canvas = canvasRef.current;
+                const rect = canvas.getBoundingClientRect();
+                const ctx = canvas.getContext('2d');
+                const x = e.clientX ? e.clientX - rect.left : e.touches[0].clientX - rect.left;
+                const y = e.clientY ? e.clientY - rect.top : e.touches[0].clientY - rect.top;
+                ctx.lineTo(x, y);
+                ctx.stroke();
+            };
+
+            const stopDrawing = () => {
+                setIsDrawing(false);
+                if (canvasRef.current) {
+                    setSignatureData(canvasRef.current.toDataURL());
+                }
+            };
+
+            const clearCanvas = () => {
+                if (canvasRef.current) {
+                    const ctx = canvasRef.current.getContext('2d');
+                    ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+                    setSignatureData(null);
+                }
+            };
+
+            const handleImageUpload = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        setSignatureData(event.target.result);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full p-6">
+                        <h2 className="text-2xl font-bold text-gray-800 mb-6">ลงลายเซ็น</h2>
+
+                        <div className="mb-4">
+                            <div className="flex space-x-4 mb-4">
+                                <button
+                                    onClick={() => setSignatureType('draw')}
+                                    className={`flex-1 py-2 rounded-lg font-medium transition-colors ${
+                                        signatureType === 'draw'
+                                            ? 'bg-indigo-600 text-white'
+                                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                    }`}
+                                >
+                                    วาดลายเซ็น
+                                </button>
+                                <button
+                                    onClick={() => setSignatureType('upload')}
+                                    className={`flex-1 py-2 rounded-lg font-medium transition-colors ${
+                                        signatureType === 'upload'
+                                            ? 'bg-indigo-600 text-white'
+                                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                    }`}
+                                >
+                                    อัปโหลดรูปลายเซ็น
+                                </button>
+                            </div>
+
+                            {signatureType === 'draw' ? (
+                                <div className="border-2 border-gray-300 rounded-lg">
+                                    <canvas
+                                        ref={canvasRef}
+                                        width={600}
+                                        height={200}
+                                        onMouseDown={startDrawing}
+                                        onMouseMove={draw}
+                                        onMouseUp={stopDrawing}
+                                        onMouseLeave={stopDrawing}
+                                        onTouchStart={startDrawing}
+                                        onTouchMove={draw}
+                                        onTouchEnd={stopDrawing}
+                                        className="w-full cursor-crosshair bg-white rounded-lg"
+                                        style={{ touchAction: 'none' }}
+                                    />
+                                </div>
+                            ) : (
+                                <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
+                                    <input
+                                        type="file"
+                                        onChange={handleImageUpload}
+                                        accept="image/*"
+                                        className="hidden"
+                                        id="signatureUpload"
+                                    />
+                                    <label htmlFor="signatureUpload" className="cursor-pointer">
+                                        <UploadIcon />
+                                        <p className="text-gray-600 mt-2">คลิกเพื่ออัปโหลดรูปลายเซ็น</p>
+                                    </label>
+                                    {signatureData && (
+                                        <img src={signatureData} alt="Signature" className="mt-4 mx-auto max-h-32" />
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-3">
+                            {signatureType === 'draw' && (
+                                <button
+                                    onClick={clearCanvas}
+                                    className="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                                >
+                                    ล้างลายเซ็น
+                                </button>
+                            )}
+                            <button
+                                onClick={onClose}
+                                className="flex-1 px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                            >
+                                ยกเลิก
+                            </button>
+                            <button
+                                onClick={onSubmit}
+                                disabled={!signatureData}
+                                className="flex-1 bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 transition-colors font-medium disabled:bg-gray-300 disabled:cursor-not-allowed"
+                            >
+                                ยืนยันลายเซ็น
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Render App
+        ReactDOM.render(<LessonPlanSystem />, document.getElementById('root'));
+    </script>
+</body>
+</html>
